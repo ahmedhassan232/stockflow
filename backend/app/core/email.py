@@ -70,7 +70,7 @@ def send_via_resend(email: Email) -> None:
         # Redact email addresses because Resend may echo the account address in its message.
         try:
             provider_error = json.loads(exc.read(2048).decode("utf-8"))
-            detail = str(
+            detail = str(provider_error.get("message") or provider_error.get("name") or "No error detail")
                 provider_error.get("message")
                 or provider_error.get("name")
                 or "No error detail"
