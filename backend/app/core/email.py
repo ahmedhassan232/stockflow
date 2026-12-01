@@ -69,7 +69,11 @@ def send_via_resend(email: Email) -> None:
         # Redact email addresses because Resend may echo the account address in its message.
         try:
             provider_error = json.loads(exc.read(2048).decode("utf-8"))
-            detail = str(\n                provider_error.get("message")\n                or provider_error.get("name")\n                or "No error detail"\n            )
+            detail = str(
+                provider_error.get("message")
+                or provider_error.get("name")
+                or "No error detail"
+            )
         except Exception:
             detail = "No readable error detail"
         detail = re.sub(r"[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}", "[redacted email]", detail)
