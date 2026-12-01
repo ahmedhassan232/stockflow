@@ -61,7 +61,8 @@ def send_via_resend(email: Email) -> None:
         method="POST",
     )
     try:
-        # The URL is a fixed HTTPS provider endpoint, not user-controlled.\n        with urlopen(request, timeout=15) as response:  # noqa: S310
+        # The URL is a fixed HTTPS provider endpoint, not user-controlled.
+        with urlopen(request, timeout=15) as response:  # noqa: S310
             if response.status < 200 or response.status >= 300:
                 raise RuntimeError(f"Resend API returned HTTP {response.status}")
     except HTTPError as exc:
