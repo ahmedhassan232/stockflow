@@ -61,7 +61,7 @@ def send_via_resend(email: Email) -> None:
         method="POST",
     )
     try:
-        with urlopen(request, timeout=15) as response:
+        # The URL is a fixed HTTPS provider endpoint, not user-controlled.\n        with urlopen(request, timeout=15) as response:  # noqa: S310
             if response.status < 200 or response.status >= 300:
                 raise RuntimeError(f"Resend API returned HTTP {response.status}")
     except HTTPError as exc:
@@ -69,7 +69,7 @@ def send_via_resend(email: Email) -> None:
         # Redact email addresses because Resend may echo the account address in its message.
         try:
             provider_error = json.loads(exc.read(2048).decode("utf-8"))
-            detail = str(provider_error.get("message") or provider_error.get("name") or "No error detail")
+            detail = str(\n                provider_error.get("message")\n                or provider_error.get("name")\n                or "No error detail"\n            )
         except Exception:
             detail = "No readable error detail"
         detail = re.sub(r"[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}", "[redacted email]", detail)
