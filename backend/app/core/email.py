@@ -74,7 +74,7 @@ def send_via_resend(email: Email) -> None:
             detail = str(detail or "No error detail")
         except Exception:
             detail = "No readable error detail"
-        detail = re.sub(r"[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}", "[redacted email]", detail)
+        detail = re.sub(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "[redacted email]", detail)
         raise RuntimeError(f"Resend API returned HTTP {exc.code}: {detail}") from None
     except (URLError, TimeoutError, OSError) as exc:
         raise RuntimeError(f"Resend HTTPS request failed: {type(exc).__name__}") from None
