@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+!.env.neon.example
 # Python
 __pycache__/
 *.py[cod]

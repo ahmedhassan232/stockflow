@@ -1,0 +1,99 @@
+# Standalone deployment for a VM: FastAPI + Redis + Celery + Caddy + external Neon.
+# Do NOT run until the VM/domain, Neon URLs and backup plan are approved.
+# docker compose --env-file .env.neon -f docker-compose.neon.yml up -d --build
+name: stockflow-neon-vm
+
+x-runtime: &runtime
+  build:
+    context: ./backend
+    dockerfile: ../infrastructure/docker/Dockerfile.backend
+    target: prod
+  env_file: .env.neon
+  environment:
+    APP_ENV: production
+    DB_POOL_SIZE: "3"
+    DB_MAX_OVERFLOW: "2"
+    DB_POOL_TIMEOUT: "10"
+    REDIS_URL: "redis://:${REDIS_PASSWORD}@redis:6379/0"
+    CELERY_BROKER_URL: "redis://:${REDIS_PASSWORD}@redis:6379/1"
+    CELERY_RESULT_BACKEND: "redis://:${REDIS_PASSWORD}@redis:6379/2"
+  restart: unless-stopped
+  networks: [app]
+  volumes:
+    - storage:/var/lib/stockflow/storage
+
+services:
+  redis:
+    image: redis:7-alpine
+    env_file: .env.neon
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env.neon}"]
+    restart: unless-stopped
+    volumes:
+      - redisdata:/data
+    networks: [app]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD}\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    <<: *runtime
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+
+  backend:
+    <<: *runtime
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2", "--proxy-headers", "--forwarded-allow-ips", "*"]
+    depends_on:
+      redis: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/v1/health/live"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  celery-worker:
+    <<: *runtime
+    command: ["celery", "-A", "app.tasks.celery_app", "worker", "--loglevel=INFO", "--concurrency=2"]
+    depends_on:
+      redis: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.tasks.celery_app inspect ping -d celery@$$HOSTNAME"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 20s
+
+  celery-beat:
+    <<: *runtime
+    command: ["celery", "-A", "app.tasks.celery_app", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]
+    depends_on:
+      redis: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    healthcheck: { disable: true }
+
+  caddy:
+    image: caddy:2-alpine
+    env_file: .env.neon
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./infrastructure/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [app]
+    depends_on:
+      backend: { condition: service_healthy }
+
+networks:
+  app:
+
+volumes:
+  storage:
+  redisdata:
+  caddy_data:
+  caddy_config:
