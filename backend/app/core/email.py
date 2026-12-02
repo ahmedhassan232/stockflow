@@ -72,11 +72,6 @@ def send_via_resend(email: Email) -> None:
             provider_error = json.loads(exc.read(2048).decode("utf-8"))
             detail = provider_error.get("message") or provider_error.get("name")
             detail = str(detail or "No error detail")
-            detail = str(detail)
-                provider_error.get("message")
-                or provider_error.get("name")
-                or "No error detail"
-            )
         except Exception:
             detail = "No readable error detail"
         detail = re.sub(r"[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}", "[redacted email]", detail)
